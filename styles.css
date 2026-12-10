@@ -450,6 +450,7 @@ h1 em {
   color: white;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 150ms ease;
 }
@@ -590,12 +591,14 @@ h1 em {
 .share-button {
   min-height: 38px;
   padding: 0 13px;
+  flex: 0 0 auto;
   border: 1px solid #cbd4c8;
   border-radius: 4px;
   background: transparent;
   color: var(--green);
   font-size: 11px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 150ms ease, border-color 150ms ease;
 }
@@ -804,6 +807,48 @@ h1 em {
 }
 
 @media (max-width: 430px) {
+  .site-header {
+    height: 60px;
+  }
+
+  .intro {
+    gap: 20px;
+    padding: 31px 0 34px;
+  }
+
+  .intro-copy .eyebrow {
+    font-size: 9px;
+    letter-spacing: 1.3px;
+  }
+
+  h1 {
+    margin: 13px 0 12px;
+    font-size: clamp(47px, 12vw, 54px);
+    letter-spacing: -2.4px;
+  }
+
+  .intro-description {
+    margin-bottom: 12px;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .text-link {
+    font-size: 12px;
+  }
+
+  .search-panel {
+    padding: 21px 18px 17px;
+  }
+
+  .panel-heading h2 {
+    font-size: 23px;
+  }
+
+  .panel-description {
+    margin-bottom: 16px;
+  }
+
   .section-heading {
     align-items: flex-start;
     flex-direction: column;
@@ -855,6 +900,28 @@ h1 em {
 
   .share-status {
     max-width: 190px;
+  }
+
+  .library-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .library-item {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+  }
+
+  .library-item .book-cover {
+    max-height: none;
+    margin: 0;
+  }
+
+  .library-item .book-info {
+    min-width: 0;
   }
 }
 
