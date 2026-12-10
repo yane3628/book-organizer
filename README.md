@@ -18,4 +18,5 @@ GitHub Pages is free for public repositories. This site has no paid hosting or b
 
 - Camera scanning uses the open-source ZXing browser library from a CDN. If it cannot load, ISBNs can still be entered manually.
 - ISBN lookups prefer the exact edition record from Open Library before using broader search results or Google Books. The app uses the edition's `genres` field when present and extracts recognized genre labels from subject headings; these catalog fields are incomplete and are not a universal genre taxonomy.
+- **Share as CSV** sends a CSV file to the phone's share sheet when supported, so it can be opened in an email app and addressed there. Browsers without file sharing download the CSV for manual attachment. The export includes ISBN, title, authors, publisher, publication date, page count, genres, and description.
 - Saved books stay in this browser's local storage and are not synced to other devices. ISBN lookups are sent to the catalog APIs. Camera video is processed in the browser and is not uploaded by this site.

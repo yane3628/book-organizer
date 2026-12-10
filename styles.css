@@ -561,6 +561,49 @@ h1 em {
   font-size: 11px;
 }
 
+.library-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.share-control {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.share-button {
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid #cbd4c8;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.share-button:hover:not(:disabled) {
+  border-color: var(--green);
+  background: #f3f5ef;
+}
+
+.share-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.share-status {
+  max-width: 260px;
+  color: #777c72;
+  font-size: 10px;
+  text-align: right;
+}
+
 .library-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -780,6 +823,21 @@ h1 em {
 
   .library-caption {
     margin-top: -6px;
+  }
+
+  .library-tools {
+    width: 100%;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .share-control {
+    align-items: flex-end;
+  }
+
+  .share-status {
+    max-width: 190px;
   }
 }
 

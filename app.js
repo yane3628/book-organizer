@@ -8,6 +8,8 @@ const stopScanButton = document.querySelector("#stop-scan");
 const resultSection = document.querySelector("#book-result");
 const resultContent = document.querySelector("#result-content");
 const saveBookButton = document.querySelector("#save-book");
+const shareLibraryButton = document.querySelector("#share-library");
+const shareStatus = document.querySelector("#share-status");
 const libraryGrid = document.querySelector("#library-grid");
 const emptyLibrary = document.querySelector("#empty-library");
 const libraryCount = document.querySelector("#library-count");
@@ -27,6 +29,7 @@ form.addEventListener("submit", (event) => {
 scanButton.addEventListener("click", startScanner);
 stopScanButton.addEventListener("click", stopScanner);
 saveBookButton.addEventListener("click", saveCurrentBook);
+shareLibraryButton.addEventListener("click", shareLibraryCsv);
 
 libraryGrid.addEventListener("click", (event) => {
   const button = event.target.closest("[data-remove-isbn]");
@@ -392,7 +395,82 @@ function renderLibrary() {
   const count = books.length.toString();
   libraryCount.textContent = count;
   headerCount.textContent = count;
+  shareLibraryButton.disabled = books.length === 0;
   emptyLibrary.hidden = books.length > 0;
+}
+
+async function shareLibraryCsv() {
+  if (!books.length) return;
+
+  const fileName = `book-nook-library-${new Date().toISOString().slice(0, 10)}.csv`;
+  const csv = buildLibraryCsv();
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+
+  if (typeof File !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function") {
+    const file = new File([blob], fileName, { type: "text/csv" });
+    try {
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: "My Book Nook library",
+          text: "Books from my Book Nook library."
+        });
+        setShareStatus("Choose an email app in the share menu and enter the recipient.");
+        return;
+      }
+    } catch (error) {
+      if (error.name === "AbortError") {
+        setShareStatus("Sharing canceled.");
+        return;
+      }
+      console.error("Could not share the CSV file.", error);
+    }
+  }
+
+  downloadCsv(blob, fileName);
+  setShareStatus("CSV downloaded. Attach it in your email app to send it.");
+}
+
+function buildLibraryCsv() {
+  const headers = ["ISBN", "Title", "Authors", "Publisher", "Published", "Pages", "Genres", "Description"];
+  const rows = books.map((book) => {
+    const genres = Array.isArray(book.genres) && book.genres.length
+      ? book.genres
+      : [book.kind, book.subcategory].filter((genre, index, list) => genre && genre !== "Not available" && list.indexOf(genre) === index);
+    return [
+      book.isbn,
+      book.title,
+      Array.isArray(book.authors) ? book.authors.join("; ") : "",
+      book.publisher,
+      book.published,
+      book.pageCount,
+      genres.join("; "),
+      book.description
+    ];
+  });
+  const csvRows = [headers, ...rows].map((row) => row.map(escapeCsvValue).join(","));
+  return `\uFEFF${csvRows.join("\r\n")}`;
+}
+
+function escapeCsvValue(value) {
+  const text = value == null ? "" : String(value);
+  const safeText = /^[\u0000-\u0020]*[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safeText.replace(/"/g, '""')}"`;
+}
+
+function downloadCsv(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function setShareStatus(message) {
+  shareStatus.textContent = message;
 }
 
 function updateSaveButton() {

@@ -90,7 +90,13 @@
             <p class="eyebrow">03 / YOUR COLLECTION</p>
             <h2 id="library-title">My library <span id="library-count" class="count-pill">0</span></h2>
           </div>
-          <p class="library-caption">Saved just for you, on this device.</p>
+          <div class="library-tools">
+            <p class="library-caption">Saved just for you, on this device.</p>
+            <div class="share-control">
+              <button id="share-library" class="share-button" type="button" disabled>Share as CSV</button>
+              <span id="share-status" class="share-status" role="status" aria-live="polite"></span>
+            </div>
+          </div>
         </div>
         <div id="library-grid" class="library-grid"></div>
         <div id="empty-library" class="empty-library">
