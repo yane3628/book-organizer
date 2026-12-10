@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f2eb">
+    <meta name="description" content="Scan book barcodes, discover what you're reading, and keep a personal library.">
+    <title>Book Nook — your personal library</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script defer src="https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="wordmark" href="#" aria-label="Book Nook home">
+        <span class="wordmark-icon" aria-hidden="true">b.</span>
+        <span>book nook</span>
+      </a>
+      <a class="header-link" href="#my-library">My library <span id="header-count">0</span></a>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> A LITTLE SPACE FOR YOUR BOOKS</p>
+          <h1 id="page-title">Every book<br>has a <em>place.</em></h1>
+          <p class="intro-description">Scan a barcode to find the details. Save your books to build a little library of your own.</p>
+          <a class="text-link" href="#my-library">Explore your library <span aria-hidden="true">↓</span></a>
+        </div>
+
+        <div class="search-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">01 / FIND A BOOK</p>
+              <h2>Start with an ISBN</h2>
+            </div>
+            <span class="panel-icon" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <path d="M5 8v16M9 8v16M13 8v16M18 8v16M22 8v16M27 8v16M3 5h4M25 5h4M3 27h4M25 27h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </span>
+          </div>
+          <p class="panel-description">Use your camera or type the 10 or 13 digits printed near the barcode.</p>
+          <form id="isbn-form" novalidate>
+            <label for="isbn-input">ISBN</label>
+            <div class="input-row">
+              <input id="isbn-input" name="isbn" type="search" inputmode="numeric" autocomplete="off" placeholder="e.g. 9780140328721" aria-describedby="isbn-help status-message" maxlength="20">
+              <button class="search-button" type="submit" aria-label="Search ISBN">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" stroke-width="1.8"/>
+                  <path d="m15.5 15.5 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </div>
+            <p id="isbn-help" class="input-help">ISBN-10 or ISBN-13, with or without hyphens</p>
+            <button id="scan-button" class="scan-button" type="button">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3M7 12h10M9 9v6m6-6v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Scan with camera
+            </button>
+          </form>
+          <div id="scanner" class="scanner" hidden>
+            <video id="scanner-video" muted playsinline aria-label="Camera barcode preview"></video>
+            <div class="scanner-footer">
+              <span>Move slowly until the bars look sharp</span>
+              <button id="stop-scan" class="stop-button" type="button">Stop</button>
+            </div>
+            <p class="scanner-hint">Try holding the book 20–40 cm away, then move it slowly closer. Use bright light and avoid glare; some webcams cannot focus at very close range.</p>
+          </div>
+          <p id="status-message" class="status-message" role="status" aria-live="polite"></p>
+          <p class="privacy-note"><span aria-hidden="true">◎</span> Camera stays on your device. ISBNs are checked against free book catalogs.</p>
+        </div>
+      </section>
+
+      <section id="book-result" class="book-result" aria-live="polite" hidden>
+        <div class="section-heading result-heading">
+          <div>
+            <p class="eyebrow">02 / BOOK DETAILS</p>
+            <h2>Found in the stacks</h2>
+          </div>
+          <button id="save-book" class="save-button" type="button">Add to my library <span aria-hidden="true">＋</span></button>
+        </div>
+        <div id="result-content"></div>
+      </section>
+
+      <section id="my-library" class="library-section" aria-labelledby="library-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">03 / YOUR COLLECTION</p>
+            <h2 id="library-title">My library <span id="library-count" class="count-pill">0</span></h2>
+          </div>
+          <p class="library-caption">Saved just for you, on this device.</p>
+        </div>
+        <div id="library-grid" class="library-grid"></div>
+        <div id="empty-library" class="empty-library">
+          <div class="empty-book" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <p>Your shelf is waiting.</p>
+          <span>Look up a book and add it here to get started.</span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Made for the books you keep.</span>
+      <span>Book details by Open Library &amp; Google Books</span>
+    </footer>
+  </body>
+</html>
