@@ -8,6 +8,7 @@ const stopScanButton = document.querySelector("#stop-scan");
 const resultSection = document.querySelector("#book-result");
 const resultContent = document.querySelector("#result-content");
 const saveBookButton = document.querySelector("#save-book");
+const savedBookMessage = document.querySelector("#saved-book-message");
 const shareLibraryButton = document.querySelector("#share-library");
 const shareStatus = document.querySelector("#share-status");
 const libraryGrid = document.querySelector("#library-grid");
@@ -35,10 +36,11 @@ libraryGrid.addEventListener("click", (event) => {
   const button = event.target.closest("[data-remove-isbn]");
   if (!button) return;
 
-  books = books.filter((book) => book.isbn !== button.dataset.removeIsbn);
+  books = books.filter((book) => normalizeIsbn(book.isbn) !== normalizeIsbn(button.dataset.removeIsbn));
   if (persistBooks()) {
     renderLibrary();
-    if (currentBook?.isbn === button.dataset.removeIsbn) updateSaveButton();
+    if (currentBook && normalizeIsbn(currentBook.isbn) === normalizeIsbn(button.dataset.removeIsbn)) updateSaveButton();
+    setStatus("Removed from your library.", "success");
   }
 });
 
@@ -123,8 +125,9 @@ async function lookupBook(value) {
   currentBook = createBook(isbn, googleVolume, openLibraryBook);
   renderBookResult(currentBook);
   resultSection.hidden = false;
-  updateSaveButton();
-  setStatus("Book details found.", "success");
+  const alreadySaved = isBookSaved(currentBook.isbn);
+  updateSaveButton(alreadySaved);
+  setStatus(alreadySaved ? "This book is already in your library." : "Book details found.", "success");
   resultSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -379,7 +382,13 @@ function persistBooks() {
 }
 
 function saveCurrentBook() {
-  if (!currentBook || books.some((book) => book.isbn === currentBook.isbn)) return;
+  if (!currentBook) return;
+  if (isBookSaved(currentBook.isbn)) {
+    updateSaveButton(true);
+    setStatus("This book is already in your library.", "success");
+    return;
+  }
+
   books = [...books, currentBook];
   if (persistBooks()) {
     renderLibrary();
@@ -397,6 +406,11 @@ function renderLibrary() {
   headerCount.textContent = count;
   shareLibraryButton.disabled = books.length === 0;
   emptyLibrary.hidden = books.length > 0;
+}
+
+function isBookSaved(isbn) {
+  const normalizedIsbn = normalizeIsbn(isbn);
+  return books.some((book) => normalizeIsbn(book.isbn) === normalizedIsbn);
 }
 
 async function shareLibraryCsv() {
@@ -473,12 +487,16 @@ function setShareStatus(message) {
   shareStatus.textContent = message;
 }
 
-function updateSaveButton() {
-  const alreadySaved = currentBook && books.some((book) => book.isbn === currentBook.isbn);
+function updateSaveButton(showDuplicateNotice = false) {
+  const alreadySaved = currentBook && isBookSaved(currentBook.isbn);
   saveBookButton.disabled = Boolean(alreadySaved);
   saveBookButton.innerHTML = alreadySaved
     ? "In my library <span aria-hidden=\"true\">✓</span>"
     : "Add to my library <span aria-hidden=\"true\">＋</span>";
+  savedBookMessage.hidden = !(alreadySaved && showDuplicateNotice);
+  savedBookMessage.textContent = alreadySaved && showDuplicateNotice
+    ? "This book is already in your library."
+    : "";
 }
 
 async function startScanner() {

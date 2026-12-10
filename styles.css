@@ -428,6 +428,19 @@ h1 em {
   align-items: center;
 }
 
+.result-actions {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.saved-book-message {
+  margin: 0;
+  color: var(--green);
+  font-size: 11px;
+}
+
 .save-button {
   min-height: 42px;
   padding: 0 16px;
@@ -798,6 +811,10 @@ h1 em {
   }
 
   .result-heading {
+    align-items: flex-start;
+  }
+
+  .result-actions {
     align-items: flex-start;
   }
 
