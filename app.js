@@ -147,13 +147,15 @@ async function fetchOpenLibraryBook(isbn) {
   const edition = editionData[`ISBN:${isbn}`];
   if (edition) {
     let editionGenres = [];
+    let editionLanguage = "";
     const editionKey = typeof edition.key === "string" && edition.key.match(/^\/books\/([A-Z0-9]+)$/i)?.[1];
     if (editionKey) {
       try {
         const editionDetails = await fetchJson(`https://openlibrary.org/books/${editionKey}.json`);
         editionGenres = Array.isArray(editionDetails.genres) ? editionDetails.genres : [];
+        editionLanguage = openLibraryLanguageCode(editionDetails.languages);
       } catch (error) {
-        console.warn("Could not load Open Library edition genres; using its subject headings instead.", error);
+        console.warn("Could not load Open Library edition genres or language; using its subject headings instead.", error);
       }
     }
 
@@ -163,6 +165,7 @@ async function fetchOpenLibraryBook(isbn) {
       author_name: Array.isArray(edition.authors) ? edition.authors.map((author) => author.name).filter(Boolean) : [],
       publisher: Array.isArray(edition.publishers) ? edition.publishers.map((publisher) => publisher.name).filter(Boolean) : [],
       first_publish_year: edition.publish_date || "",
+      language: editionLanguage || openLibraryLanguageCode(edition.languages),
       genres: editionGenres,
       subject: Array.isArray(edition.subjects) ? edition.subjects.map((subject) => subject.name).filter(Boolean) : [],
       number_of_pages_median: edition.number_of_pages || "",
@@ -170,7 +173,7 @@ async function fetchOpenLibraryBook(isbn) {
     };
   }
 
-  const searchUrl = `https://openlibrary.org/search.json?isbn=${encodeURIComponent(isbn)}&fields=title,author_name,first_publish_year,subject,isbn,cover_i,publisher,number_of_pages_median&limit=1`;
+  const searchUrl = `https://openlibrary.org/search.json?isbn=${encodeURIComponent(isbn)}&fields=title,author_name,first_publish_year,subject,isbn,cover_i,publisher,number_of_pages_median,language&limit=1`;
   const searchData = await fetchJson(searchUrl);
   return searchData?.docs?.[0] || null;
 }
@@ -194,6 +197,7 @@ function createBook(isbn, google, openLibrary) {
     publisher: (editionSpecific ? firstItem(openLibrary?.publisher) : google?.publisher) || firstItem(openLibrary?.publisher) || "",
     published: (editionSpecific ? openLibrary?.first_publish_year : google?.publishedDate) || openLibrary?.first_publish_year?.toString() || "",
     pageCount: (editionSpecific ? openLibrary?.number_of_pages_median : google?.pageCount) || openLibrary?.number_of_pages_median || "",
+    language: displayLanguage((editionSpecific ? openLibrary?.language : google?.language) || openLibrary?.language),
     description: google?.description || "",
     cover: (editionSpecific ? openLibraryCover || secureImageUrl(googleCover) : secureImageUrl(googleCover) || openLibraryCover),
     genres: classification.genres,
@@ -266,6 +270,23 @@ function secureImageUrl(value) {
 
 function firstItem(value) {
   return Array.isArray(value) ? value[0] || "" : "";
+}
+
+function openLibraryLanguageCode(languages) {
+  if (!Array.isArray(languages)) return "";
+  const language = languages.find((item) => typeof item?.key === "string")?.key || "";
+  return language.split("/").filter(Boolean).pop() || "";
+}
+
+function displayLanguage(value) {
+  const language = (Array.isArray(value) ? value[0] : value)?.toString().trim() || "";
+  const code = language.split("/").filter(Boolean).pop()?.toLowerCase() || "";
+  if (!code) return "";
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) || code;
+  } catch {
+    return code;
+  }
 }
 
 function renderBookResult(book) {
@@ -447,6 +468,7 @@ async function importLibraryCsv() {
 
   const indexes = {
     authors: column("authors", "author"),
+    language: column("language", "lang"),
     publisher: column("publisher"),
     published: column("published", "publicationdate", "year"),
     pageCount: column("pages", "pagecount"),
@@ -476,6 +498,7 @@ async function importLibraryCsv() {
       isbn,
       title,
       authors: splitCsvList(readCsvColumn(row, indexes.authors)),
+      language: readCsvColumn(row, indexes.language),
       publisher: readCsvColumn(row, indexes.publisher),
       published: readCsvColumn(row, indexes.published),
       pageCount: readCsvColumn(row, indexes.pageCount),
@@ -633,7 +656,7 @@ async function shareLibraryCsv() {
 }
 
 function buildLibraryCsv() {
-  const headers = ["ISBN", "Title", "Authors", "Publisher", "Published", "Pages", "Genres", "Description"];
+  const headers = ["ISBN", "Title", "Authors", "Language", "Publisher", "Published", "Pages", "Genres", "Description"];
   const rows = books.map((book) => {
     const genres = Array.isArray(book.genres) && book.genres.length
       ? book.genres
@@ -642,6 +665,7 @@ function buildLibraryCsv() {
       book.isbn,
       book.title,
       Array.isArray(book.authors) ? book.authors.join("; ") : "",
+      book.language,
       book.publisher,
       book.published,
       book.pageCount,
