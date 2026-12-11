@@ -60,11 +60,11 @@
               Scan with camera
             </button>
           </form>
-          <div id="scanner" class="scanner" hidden>
+          <div id="scanner" class="scanner" role="dialog" aria-modal="true" aria-label="Barcode scanner" hidden>
             <video id="scanner-video" muted playsinline aria-label="Camera barcode preview"></video>
             <div class="scanner-footer">
               <span>Move slowly until the bars look sharp</span>
-              <button id="stop-scan" class="stop-button" type="button">Stop</button>
+              <button id="stop-scan" class="stop-button" type="button">Close scanner</button>
             </div>
             <p class="scanner-hint">Try holding the book 20–40 cm away, then move it slowly closer. Use bright light and avoid glare; some webcams cannot focus at very close range.</p>
           </div>

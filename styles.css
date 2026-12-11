@@ -359,46 +359,64 @@ h1 em {
 }
 
 .scanner {
-  margin-top: 15px;
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  margin: 0;
+  padding: 16px 18px;
+  padding: max(16px, env(safe-area-inset-top)) 18px max(16px, env(safe-area-inset-bottom));
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: #142019;
+  background: rgba(20, 32, 25, 0.97);
 }
 
 .scanner video {
-  width: 100%;
-  max-height: 220px;
+  width: min(100%, 720px);
+  max-height: 55vh;
+  max-height: 55dvh;
   display: block;
-  object-fit: cover;
+  border-radius: 6px;
+  background: #080c09;
+  object-fit: contain;
 }
 
 .scanner-footer {
+  width: min(100%, 720px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 11px;
+  gap: 12px;
+  padding: 13px 0 8px;
   color: #fffefa;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .stop-button {
-  padding: 5px 10px;
+  min-height: 44px;
+  padding: 0 14px;
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 3px;
   background: transparent;
   color: #fffefa;
-  font-size: 10px;
+  font-size: 12px;
   cursor: pointer;
 }
 
 .scanner-hint {
+  width: min(100%, 720px);
   margin: 0;
-  padding: 0 11px 11px;
-  background: #142019;
+  padding: 0;
   color: rgba(255, 254, 250, 0.76);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
+}
+
+body.scanner-active {
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 .book-result,
@@ -959,6 +977,22 @@ h1 em {
 
   .library-item .book-info {
     min-width: 0;
+  }
+}
+
+@media (max-height: 500px) {
+  .scanner {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .scanner video {
+    max-height: 42vh;
+    max-height: 42dvh;
+  }
+
+  .scanner-footer {
+    padding-top: 8px;
   }
 }
 

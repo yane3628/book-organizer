@@ -20,6 +20,7 @@ const STORAGE_KEY = "book-nook-library";
 
 let scannerControls = null;
 let scanAttempt = 0;
+let pageScrollState = null;
 let currentBook = null;
 let books = loadBooks();
 
@@ -29,7 +30,8 @@ form.addEventListener("submit", (event) => {
 });
 
 scanButton.addEventListener("click", startScanner);
-stopScanButton.addEventListener("click", stopScanner);
+stopScanButton.addEventListener("click", () => stopScanner(true));
+document.addEventListener("keydown", handleScannerKeydown);
 saveBookButton.addEventListener("click", saveCurrentBook);
 shareLibraryButton.addEventListener("click", shareLibraryCsv);
 libraryCsvFile.addEventListener("change", importLibraryCsv);
@@ -696,6 +698,8 @@ async function startScanner() {
 
   setStatus("Opening camera…");
   scannerPanel.hidden = false;
+  lockPageScroll();
+  stopScanButton.focus();
   scanButton.disabled = true;
   const attempt = ++scanAttempt;
   try {
@@ -733,7 +737,58 @@ async function startScanner() {
   }
 }
 
-function stopScanner() {
+function lockPageScroll() {
+  if (pageScrollState) return;
+  pageScrollState = {
+    scrollY: window.scrollY,
+    bodyPosition: document.body.style.position,
+    bodyTop: document.body.style.top,
+    bodyLeft: document.body.style.left,
+    bodyRight: document.body.style.right,
+    bodyWidth: document.body.style.width,
+    bodyOverflow: document.body.style.overflow,
+    documentOverflow: document.documentElement.style.overflow,
+    documentScrollBehavior: document.documentElement.style.scrollBehavior
+  };
+  document.documentElement.style.overflow = "hidden";
+  document.body.style.position = "fixed";
+  document.body.style.top = `-${pageScrollState.scrollY}px`;
+  document.body.style.left = "0";
+  document.body.style.right = "0";
+  document.body.style.width = "100%";
+  document.body.style.overflow = "hidden";
+  document.body.classList.add("scanner-active");
+}
+
+function unlockPageScroll() {
+  if (!pageScrollState) return;
+  const { scrollY, documentScrollBehavior } = pageScrollState;
+  document.documentElement.style.overflow = pageScrollState.documentOverflow;
+  document.body.style.position = pageScrollState.bodyPosition;
+  document.body.style.top = pageScrollState.bodyTop;
+  document.body.style.left = pageScrollState.bodyLeft;
+  document.body.style.right = pageScrollState.bodyRight;
+  document.body.style.width = pageScrollState.bodyWidth;
+  document.body.style.overflow = pageScrollState.bodyOverflow;
+  document.body.classList.remove("scanner-active");
+  pageScrollState = null;
+  document.documentElement.style.scrollBehavior = "auto";
+  window.scrollTo(0, scrollY);
+  document.documentElement.style.scrollBehavior = documentScrollBehavior;
+}
+
+function handleScannerKeydown(event) {
+  if (scannerPanel.hidden) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    stopScanner(true);
+  } else if (event.key === "Tab") {
+    event.preventDefault();
+    stopScanButton.focus();
+  }
+}
+
+function stopScanner(returnFocus = false) {
   scanAttempt += 1;
   if (scannerControls) {
     scannerControls.stop();
@@ -741,6 +796,8 @@ function stopScanner() {
   }
   scannerPanel.hidden = true;
   scanButton.disabled = false;
+  unlockPageScroll();
+  if (returnFocus) scanButton.focus({ preventScroll: true });
 }
 
 function setBusy(isBusy) {
