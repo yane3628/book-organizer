@@ -95,10 +95,12 @@
           </div>
           <div class="library-tools">
             <p class="library-caption">Saved just for you, on this device.</p>
-            <div class="share-control">
+            <div class="library-actions">
+              <input id="library-csv-file" class="visually-hidden" type="file" accept=".csv,text/csv">
+              <label class="share-button import-button" for="library-csv-file">Import CSV</label>
               <button id="share-library" class="share-button" type="button" disabled>Share as CSV</button>
-              <span id="share-status" class="share-status" role="status" aria-live="polite"></span>
             </div>
+            <span id="library-action-status" class="share-status" role="status" aria-live="polite"></span>
           </div>
         </div>
         <div id="library-grid" class="library-grid"></div>
@@ -107,7 +109,7 @@
             <span></span><span></span><span></span>
           </div>
           <p>Your shelf is waiting.</p>
-          <span>Look up a book and add it here to get started.</span>
+          <span>Look up a book or import a CSV to get started.</span>
         </div>
       </section>
     </main>

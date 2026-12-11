@@ -10,7 +10,8 @@ const resultContent = document.querySelector("#result-content");
 const saveBookButton = document.querySelector("#save-book");
 const savedBookMessage = document.querySelector("#saved-book-message");
 const shareLibraryButton = document.querySelector("#share-library");
-const shareStatus = document.querySelector("#share-status");
+const libraryCsvFile = document.querySelector("#library-csv-file");
+const libraryActionStatus = document.querySelector("#library-action-status");
 const libraryGrid = document.querySelector("#library-grid");
 const emptyLibrary = document.querySelector("#empty-library");
 const libraryCount = document.querySelector("#library-count");
@@ -31,6 +32,7 @@ scanButton.addEventListener("click", startScanner);
 stopScanButton.addEventListener("click", stopScanner);
 saveBookButton.addEventListener("click", saveCurrentBook);
 shareLibraryButton.addEventListener("click", shareLibraryCsv);
+libraryCsvFile.addEventListener("change", importLibraryCsv);
 
 libraryGrid.addEventListener("click", (event) => {
   const button = event.target.closest("[data-remove-isbn]");
@@ -408,6 +410,189 @@ function renderLibrary() {
   emptyLibrary.hidden = books.length > 0;
 }
 
+async function importLibraryCsv() {
+  const file = libraryCsvFile.files?.[0];
+  libraryCsvFile.value = "";
+  if (!file) return;
+
+  if (file.size > 5 * 1024 * 1024) {
+    setLibraryActionStatus("CSV is too large. Choose a file under 5 MB.", "error");
+    return;
+  }
+
+  let rows;
+  try {
+    rows = parseCsv(await file.text());
+  } catch (error) {
+    setLibraryActionStatus(error.message || "Could not read this CSV file.", "error");
+    return;
+  }
+
+  const nonEmptyRows = rows.filter((row) => row.some((value) => value.trim()));
+  if (!nonEmptyRows.length) {
+    setLibraryActionStatus("This CSV file is empty.", "error");
+    return;
+  }
+
+  const headers = nonEmptyRows[0].map(normalizeCsvHeader);
+  const column = (...names) => headers.findIndex((header) => names.includes(header));
+  const isbnColumn = column("isbn", "isbn10", "isbn13");
+  const titleColumn = column("title", "booktitle", "name");
+  if (isbnColumn === -1 || titleColumn === -1) {
+    setLibraryActionStatus("CSV must include ISBN and Title columns.", "error");
+    return;
+  }
+
+  const indexes = {
+    authors: column("authors", "author"),
+    publisher: column("publisher"),
+    published: column("published", "publicationdate", "year"),
+    pageCount: column("pages", "pagecount"),
+    genres: column("genres", "genre", "categories"),
+    description: column("description", "summary")
+  };
+  const knownIsbns = new Set(books.map((book) => normalizeIsbn(book.isbn)));
+  const importedBooks = [];
+  let duplicates = 0;
+  let invalid = 0;
+
+  for (const row of nonEmptyRows.slice(1)) {
+    const isbn = normalizeIsbn(row[isbnColumn] || "");
+    const title = (row[titleColumn] || "").trim();
+    if (!isValidIsbn(isbn) || !title) {
+      invalid += 1;
+      continue;
+    }
+    if (knownIsbns.has(isbn)) {
+      duplicates += 1;
+      continue;
+    }
+
+    const genres = splitCsvList(readCsvColumn(row, indexes.genres));
+    const classification = classifyBook(genres);
+    importedBooks.push({
+      isbn,
+      title,
+      authors: splitCsvList(readCsvColumn(row, indexes.authors)),
+      publisher: readCsvColumn(row, indexes.publisher),
+      published: readCsvColumn(row, indexes.published),
+      pageCount: readCsvColumn(row, indexes.pageCount),
+      description: readCsvColumn(row, indexes.description),
+      cover: openLibraryCoverUrl(isbn),
+      categories: genres,
+      genres: classification.genres,
+      kind: classification.kind,
+      subcategory: classification.subcategory
+    });
+    knownIsbns.add(isbn);
+  }
+
+  if (!importedBooks.length) {
+    setLibraryActionStatus(importSummary(0, duplicates, invalid), invalid ? "error" : "");
+    return;
+  }
+
+  const previousBooks = books;
+  books = [...books, ...importedBooks];
+  if (!persistBooks()) {
+    books = previousBooks;
+    return;
+  }
+
+  renderLibrary();
+  if (currentBook && importedBooks.some((book) => book.isbn === normalizeIsbn(currentBook.isbn))) {
+    updateSaveButton(true);
+  }
+  setLibraryActionStatus(importSummary(importedBooks.length, duplicates, invalid), invalid ? "error" : "success");
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let inQuotes = false;
+  let quoteClosed = false;
+  const input = text.replace(/^\uFEFF/, "");
+
+  for (let index = 0; index < input.length; index += 1) {
+    const character = input[index];
+    if (inQuotes) {
+      if (character === '"') {
+        if (input[index + 1] === '"') {
+          cell += '"';
+          index += 1;
+        } else {
+          inQuotes = false;
+          quoteClosed = true;
+        }
+      } else {
+        cell += character;
+      }
+      continue;
+    }
+
+    if (character === ",") {
+      row.push(cell);
+      cell = "";
+      quoteClosed = false;
+    } else if (character === "\n" || character === "\r") {
+      if (character === "\r" && input[index + 1] === "\n") index += 1;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+      quoteClosed = false;
+    } else if (character === '"') {
+      if (quoteClosed) throw new Error("CSV contains unexpected quote characters.");
+      if (cell.trim()) throw new Error("CSV contains an invalid quoted field.");
+      cell = "";
+      inQuotes = true;
+    } else {
+      if (quoteClosed && character.trim()) throw new Error("CSV contains text after a quoted field.");
+      if (!quoteClosed) cell += character;
+    }
+  }
+
+  if (inQuotes) throw new Error("CSV contains an unterminated quoted field.");
+  if (cell.length || row.length) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
+function normalizeCsvHeader(value) {
+  return value.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function readCsvColumn(row, index) {
+  return index < 0 ? "" : (row[index] || "").trim();
+}
+
+function splitCsvList(value) {
+  return value.split(";").map((item) => item.trim()).filter(Boolean);
+}
+
+function openLibraryCoverUrl(isbn) {
+  return `https://covers.openlibrary.org/b/isbn/${encodeURIComponent(isbn)}-M.jpg?default=false`;
+}
+
+function importSummary(added, duplicates, invalid) {
+  const parts = [];
+  if (added) parts.push(`added ${added} ${added === 1 ? "book" : "books"}`);
+  if (duplicates) parts.push(`skipped ${duplicates} duplicate${duplicates === 1 ? "" : "s"}`);
+  if (invalid) parts.push(`skipped ${invalid} invalid row${invalid === 1 ? "" : "s"}`);
+  return parts.length
+    ? `${parts[0].charAt(0).toUpperCase()}${parts[0].slice(1)}${parts.length > 1 ? `; ${parts.slice(1).join("; ")}` : ""}.`
+    : "No books were imported.";
+}
+
+function setLibraryActionStatus(message, kind = "") {
+  libraryActionStatus.textContent = message;
+  if (kind) libraryActionStatus.dataset.kind = kind;
+  else delete libraryActionStatus.dataset.kind;
+}
+
 function isBookSaved(isbn) {
   const normalizedIsbn = normalizeIsbn(isbn);
   return books.some((book) => normalizeIsbn(book.isbn) === normalizedIsbn);
@@ -429,12 +614,12 @@ async function shareLibraryCsv() {
           title: "My Book Nook library",
           text: "Books from my Book Nook library."
         });
-        setShareStatus("Choose an email app in the share menu and enter the recipient.");
+        setLibraryActionStatus("Choose an email app in the share menu and enter the recipient.", "success");
         return;
       }
     } catch (error) {
       if (error.name === "AbortError") {
-        setShareStatus("Sharing canceled.");
+        setLibraryActionStatus("Sharing canceled.");
         return;
       }
       console.error("Could not share the CSV file.", error);
@@ -442,7 +627,7 @@ async function shareLibraryCsv() {
   }
 
   downloadCsv(blob, fileName);
-  setShareStatus("CSV downloaded. Attach it in your email app to send it.");
+  setLibraryActionStatus("CSV downloaded. Attach it in your email app to send it.", "success");
 }
 
 function buildLibraryCsv() {
@@ -481,10 +666,6 @@ function downloadCsv(blob, fileName) {
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function setShareStatus(message) {
-  shareStatus.textContent = message;
 }
 
 function updateSaveButton(showDuplicateNotice = false) {

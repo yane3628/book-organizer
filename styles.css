@@ -577,18 +577,21 @@ h1 em {
 
 .library-tools {
   display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.share-control {
-  display: flex;
   align-items: flex-end;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
+}
+
+.library-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .share-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 38px;
   padding: 0 13px;
   flex: 0 0 auto;
@@ -608,6 +611,31 @@ h1 em {
   background: #f3f5ef;
 }
 
+.import-button {
+  cursor: pointer;
+}
+
+.import-button:hover {
+  border-color: var(--green);
+  background: #f3f5ef;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+#library-csv-file:focus-visible + .import-button {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+
 .share-button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -618,6 +646,14 @@ h1 em {
   color: #777c72;
   font-size: 10px;
   text-align: right;
+}
+
+.share-status[data-kind="error"] {
+  color: #a74434;
+}
+
+.share-status[data-kind="success"] {
+  color: var(--green);
 }
 
 .library-grid {
@@ -890,16 +926,17 @@ h1 em {
   .library-tools {
     width: 100%;
     align-items: flex-start;
-    justify-content: space-between;
     gap: 10px;
   }
 
-  .share-control {
-    align-items: flex-end;
+  .library-actions {
+    width: 100%;
+    flex-wrap: wrap;
   }
 
   .share-status {
     max-width: 190px;
+    text-align: left;
   }
 
   .library-grid {
