@@ -101,24 +101,33 @@ async function lookupBook(value) {
   }
 
   let googleVolume = null;
+  let googleLegacyError = null;
   let googleError = null;
   if (!openLibraryBook || !openLibraryBook.subject?.length) {
     try {
-      const googleData = await fetchJson(googleUrl);
-      googleVolume = googleData?.items?.[0]?.volumeInfo || null;
+      googleVolume = await fetchGoogleBooksLegacy(isbn);
     } catch (error) {
-      googleError = error;
+      googleLegacyError = error;
+    }
+
+    if (!googleVolume) {
+      try {
+        const googleData = await fetchJson(googleUrl);
+        googleVolume = googleData?.items?.[0]?.volumeInfo || null;
+      } catch (error) {
+        googleError = error;
+      }
     }
   }
 
   setBusy(false);
 
   if (!googleVolume && !openLibraryBook) {
-    const allUnavailable = openLibraryError && googleError;
+    const allUnavailable = openLibraryError && googleLegacyError && googleError;
     setStatus(
       allUnavailable
         ? "The book catalogs could not be reached. Check your connection and try again."
-        : googleError
+        : googleLegacyError && googleError
           ? "Open Library did not find that ISBN and Google Books could not be reached. Check the number and try again."
           : "No book was found for that ISBN. Check the number and try again.",
       "error"
@@ -139,6 +148,71 @@ async function fetchJson(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Catalog request failed (${response.status}).`);
   return response.json();
+}
+
+function fetchGoogleBooksLegacy(isbn) {
+  return new Promise((resolve, reject) => {
+    const callbackName = `bookNookGoogleBooks_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const script = document.createElement("script");
+    const url = new URL("https://www.google.com/books/feeds/volumes");
+    url.searchParams.set("q", `isbn:${isbn}`);
+    url.searchParams.set("max-results", "1");
+    url.searchParams.set("alt", "json-in-script");
+    url.searchParams.set("callback", callbackName);
+
+    let settled = false;
+    const timeout = window.setTimeout(() => {
+      finish(new Error("Google Books legacy lookup timed out."));
+    }, 10000);
+
+    function finish(error, data) {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      script.remove();
+      delete window[callbackName];
+      if (error) reject(error);
+      else resolve(data);
+    }
+
+    window[callbackName] = (data) => {
+      const entry = data?.feed?.entry;
+      const volume = googleBooksLegacyVolume(Array.isArray(entry) ? entry[0] : entry);
+      finish(null, volume);
+    };
+    script.onerror = () => finish(new Error("Google Books legacy lookup failed."));
+    script.async = true;
+    script.src = url.href;
+    document.head.append(script);
+  });
+}
+
+function googleBooksLegacyVolume(entry) {
+  if (!entry) return null;
+
+  const thumbnailLink = (Array.isArray(entry.link) ? entry.link : [])
+    .find((link) => typeof link?.rel === "string" && link.rel.endsWith("/thumbnail"));
+  const thumbnail = secureImageUrl(thumbnailLink?.href || "");
+  const pageFormat = googleBooksFeedValues(entry["dc$format"]).find((format) => /\d+\s*pages?/i.test(format)) || "";
+  const pageCount = pageFormat.match(/\d+/)?.[0] || "";
+  const imageLinks = thumbnail ? { thumbnail } : undefined;
+
+  return {
+    title: googleBooksFeedValues(entry["dc$title"] || entry.title)[0] || "",
+    authors: googleBooksFeedValues(entry["dc$creator"]),
+    publisher: googleBooksFeedValues(entry["dc$publisher"])[0] || "",
+    publishedDate: googleBooksFeedValues(entry["dc$date"])[0] || "",
+    pageCount,
+    language: googleBooksFeedValues(entry["dc$language"])[0] || "",
+    categories: googleBooksFeedValues(entry["dc$subject"]),
+    description: googleBooksFeedValues(entry["dc$description"])[0] || "",
+    imageLinks
+  };
+}
+
+function googleBooksFeedValues(value) {
+  const values = Array.isArray(value) ? value : value == null ? [] : [value];
+  return values.map((item) => typeof item === "string" ? item : item?.$t || "").filter(Boolean);
 }
 
 async function fetchOpenLibraryBook(isbn) {
