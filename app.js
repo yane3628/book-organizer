@@ -103,17 +103,21 @@ async function lookupBook(value) {
   let googleVolume = null;
   let googleLegacyError = null;
   let googleError = null;
-  if (!openLibraryBook || !openLibraryBook.subject?.length) {
+  const shouldCheckGoogle = !openLibraryBook
+    || !openLibraryBook.subject?.length
+    || !hasClassifiableGenre(null, openLibraryBook);
+  if (shouldCheckGoogle) {
     try {
       googleVolume = await fetchGoogleBooksLegacy(isbn);
     } catch (error) {
       googleLegacyError = error;
     }
 
-    if (!googleVolume) {
+    if (!googleVolume || !hasClassifiableGenre(googleVolume, openLibraryBook)) {
       try {
         const googleData = await fetchJson(googleUrl);
-        googleVolume = googleData?.items?.[0]?.volumeInfo || null;
+        const apiVolume = googleData?.items?.[0]?.volumeInfo || null;
+        googleVolume = mergeGoogleVolumes(googleVolume, apiVolume);
       } catch (error) {
         googleError = error;
       }
@@ -207,6 +211,33 @@ function googleBooksLegacyVolume(entry) {
     categories: googleBooksFeedValues(entry["dc$subject"]),
     description: googleBooksFeedValues(entry["dc$description"])[0] || "",
     imageLinks
+  };
+}
+
+function hasClassifiableGenre(google, openLibrary) {
+  const categories = [
+    ...(Array.isArray(google?.categories) ? google.categories : []),
+    ...(Array.isArray(openLibrary?.subject) ? openLibrary.subject : [])
+  ];
+  return classifyBook(categories, openLibrary?.genres).kind !== "Not available";
+}
+
+function mergeGoogleVolumes(primary, fallback) {
+  if (!primary) return fallback;
+  if (!fallback) return primary;
+
+  return {
+    ...fallback,
+    ...primary,
+    title: primary.title || fallback.title || "",
+    authors: primary.authors?.length ? primary.authors : fallback.authors || [],
+    publisher: primary.publisher || fallback.publisher || "",
+    publishedDate: primary.publishedDate || fallback.publishedDate || "",
+    pageCount: primary.pageCount || fallback.pageCount || "",
+    language: primary.language || fallback.language || "",
+    categories: primary.categories?.length ? primary.categories : fallback.categories || [],
+    description: primary.description || fallback.description || "",
+    imageLinks: { ...(fallback.imageLinks || {}), ...(primary.imageLinks || {}) }
   };
 }
 
